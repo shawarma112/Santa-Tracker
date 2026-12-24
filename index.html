@@ -45,6 +45,7 @@ canvas#map{aspect-ratio:1;max-width:600px;margin:8px auto;border:0;cursor:grab;t
 button{touch-action:manipulation;min-height:44px;-webkit-user-select:none;user-select:none}canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 @media(max-width:600px){main{padding:0 8px 24px}section{padding:10px}.studio{flex-direction:column;align-items:stretch}.tray{order:2;width:100%;display:flex;overflow-x:auto;max-height:none}.tray button{flex:0 0 68px;height:68px;touch-action:pan-x}button{margin:6px}}
 canvas#map,.studio canvas,#game,#hill{touch-action:pan-y!important}
+.size{display:block;margin:10px auto;font-weight:800}.size input{width:min(70%,300px);vertical-align:middle}
 </style>
 </head>
 <body>
@@ -227,24 +228,26 @@ Object.assign(A,{"Red shiny":[ball("#e3263f",1)],"Gold shiny":[ball("#e7a91d",1)
 "Santa hat":[santaHat,200,122],"Top hat":[topHat,200,118],Beanie:[beanie,200,124],Crown:[crown,200,114],"Red scarf":[scarf("#d7263d","#fff"),200,205],"Green scarf":[scarf("#1f7a4d","#ffd166"),200,205],"Blue scarf":[scarf("#2f6fe0","#bfe3ff"),200,205],Eyes:[eyes,200,148],Shades:[shades,200,148],Carrot:[carrot,200,166],Smile:[smile,200,190],Buttons:[buttons,200,270],"Left arm":[arm(-1),140,265],"Right arm":[arm(1),260,265],"Left mitten":[mitten("#d7263d",1),66,210],"Right mitten":[mitten("#d7263d",-1),334,210]});
 const art=(c,id,x,y,k)=>{c.save();c.translate(x,y);c.scale(k,k);A[id][0](c);c.restore()};
 function studio(cv,tray,ids,base,snap,store){
-  const el=$(cv),c=el.getContext("2d");let items=[],held=null;
+  const el=$(cv),c=el.getContext("2d");let items=[],held=null,sel=null;
+  const box=document.createElement("label");box.className="size";box.textContent="Decoration size ";const sz=document.createElement("input");sz.type="range";sz.min=.5;sz.max=3;sz.step=.1;sz.value=1;box.append(sz);el.parentElement.after(box);
   try{if(store)items=(JSON.parse(localStorage.getItem(store))||[]).filter(i=>A[i[0]])}catch(e){}
   const k=()=>el.width/400;
-  const draw=()=>{base(c);for(const [id,x,y] of items)art(c,id,x,y,k())};
+  const draw=()=>{base(c);for(const [id,x,y,s] of items)art(c,id,x,y,k()*(s||1))};
   const save=()=>{try{if(store)localStorage.setItem(store,JSON.stringify(items))}catch(e){}};
   const at=e=>{const r=el.getBoundingClientRect();return[(e.clientX-r.left)*el.width/r.width,(e.clientY-r.top)*el.height/r.height]};
-  const place=(id,x,y)=>{if(x<0||y<0||x>el.width||y>el.height)return;if(snap&&A[id][1]>0&&Math.hypot(x-A[id][1],y-A[id][2])<28)[,x,y]=A[id];items.push([id,x,y])};
+  const place=(id,x,y,s=+sz.value)=>{if(x<0||y<0||x>el.width||y>el.height)return;if(snap&&A[id][1]>0&&Math.hypot(x-A[id][1],y-A[id][2])<28)[,x,y]=A[id];sel=[id,x,y,s];items.push(sel)};
+  sz.oninput=()=>{if(sel){sel[3]=+sz.value;draw();save()}};
   ids.forEach(id=>{const b=document.createElement("button"),t=document.createElement("canvas");b.title=b.ariaLabel=id;t.width=t.height=130;art(t.getContext("2d"),id,65,70,A[id][1]?1:1.6);b.append(t);$(tray).append(b);
     let from,ghost;const move=e=>{if(ghost){ghost.style.left=e.clientX+"px";ghost.style.top=e.clientY+"px"}},drop=()=>{ghost?.remove();ghost=null;from=null};
     b.onpointerdown=e=>{drop();from=[e.clientX,e.clientY];b.setPointerCapture(e.pointerId);ghost=document.createElement("canvas");ghost.width=ghost.height=130;ghost.className="ghost";ghost.style.width=130*el.clientWidth/400+"px";art(ghost.getContext("2d"),id,65,70,1);document.body.append(ghost);move(e)};b.onpointermove=move;
     b.onpointerup=e=>{if(!from)return;const tap=Math.hypot(e.clientX-from[0],e.clientY-from[1])<8;place(id,...(tap?(snap&&A[id][1]>0?[A[id][1],A[id][2]]:[el.width/2,el.height/2]):at(e)));drop();draw();save()};
     b.onpointercancel=drop});
-  el.onpointerdown=e=>{const [x,y]=at(e);for(let i=items.length-1;i>=0;i--)if(Math.hypot(items[i][1]-x,items[i][2]-y)<38*k()){held=items.splice(i,1)[0];items.push(held);el.setPointerCapture(e.pointerId);break}};
-  el.addEventListener("touchstart",e=>{const [x,y]=at(e.touches[0]);if(items.some(i=>Math.hypot(i[1]-x,i[2]-y)<38*k()))e.preventDefault()},{passive:false});
+  el.onpointerdown=e=>{const [x,y]=at(e);for(let i=items.length-1;i>=0;i--)if(Math.hypot(items[i][1]-x,items[i][2]-y)<38*k()*(items[i][3]||1)){held=items.splice(i,1)[0];sel=held;sz.value=held[3]||1;items.push(held);el.setPointerCapture(e.pointerId);break}};
+  el.addEventListener("touchstart",e=>{const [x,y]=at(e.touches[0]);if(items.some(i=>Math.hypot(i[1]-x,i[2]-y)<38*k()*(i[3]||1)))e.preventDefault()},{passive:false});
   el.onpointercancel=()=>{held=null;draw()};
   el.onpointermove=e=>{if(held){[held[1],held[2]]=at(e);draw()}};
-  el.onpointerup=e=>{if(!held)return;items.pop();place(held[0],...at(e));held=null;draw();save()};
-  draw();return{draw,clear(){items=[];draw();save()}};
+  el.onpointerup=e=>{if(!held)return;items.pop();place(held[0],...at(e),held[3]||1);held=null;draw();save()};
+  draw();return{draw,clear(){items=[];sel=null;sz.value=1;draw();save()}};
 }
 A.Coal=[coal,-1,-1];const deco=Object.keys(A).filter(n=>!A[n][1]);
 S.tree=studio("tree","tt",deco,c=>{c.clearRect(0,0,400,480);P(c,"#6b4226","M175 400h50v60h-50z");
