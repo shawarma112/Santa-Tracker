@@ -235,9 +235,11 @@ function draw(s){
 function tick(){
   if(season()!=year)load(season());
   const now=Date.now(),d=new Date();
+  // Dec 25: just say Merry Christmas. Every other day: count down to the next one.
   const xmas=d.getMonth()==11&&d.getDate()==25;
-  let left=Math.max(0,new Date(year,11,25)-d)/1000|0;
-  $("label").textContent=xmas?"It’s here!":"Christmas Day starts in";
+  let target=new Date(d.getFullYear(),11,25);if(d>=target)target=new Date(d.getFullYear()+1,11,25);
+  let left=Math.max(0,target-d)/1000|0;
+  $("label").textContent=xmas?"":"Christmas Day starts in";
   $("count").innerHTML=xmas?"<h1>Merry Christmas! 🎄</h1>":[["days",86400],["hours",3600],["minutes",60],["seconds",1]].map(([n,v])=>{const q=left/v|0;left%=v;return`<div><b>${q}</b>${n}</div>`}).join("");
   let t=now;
   if(demo!==null){t=start+(performance.now()-demo)/60000*(flightEnd-start);if(t>flightEnd){demo=null;$("play").textContent="Preview the whole flight";t=now}}
